@@ -1,0 +1,452 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>浅语 · 毛玻璃聊天室</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, sans-serif;
+            background: linear-gradient(145deg, #f0f4fa 0%, #d9e2ef 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            animation: bgPulse 14s infinite alternate ease-in-out;
+        }
+
+        @keyframes bgPulse {
+            0% {
+                background-size: 100% 100%;
+            }
+
+            100% {
+                background-size: 140% 140%;
+            }
+        }
+
+        #app {
+            width: 900px;
+            max-width: 98vw;
+            height: 90vh;
+            background: rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border-radius: 36px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 25px 50px -10px rgba(0, 0, 0, 0.15), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: box-shadow 0.3s ease;
+        }
+
+            #app:hover {
+                box-shadow: 0 30px 60px -8px rgba(0, 0, 0, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+            }
+
+        #messages {
+            flex: 1;
+            padding: 24px 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            scroll-behavior: smooth;
+        }
+
+            #messages::-webkit-scrollbar {
+                width: 5px;
+            }
+
+            #messages::-webkit-scrollbar-track {
+                background: transparent;
+            }
+
+            #messages::-webkit-scrollbar-thumb {
+                background: rgba(100, 110, 130, 0.25);
+                border-radius: 20px;
+            }
+
+        .bubble {
+            max-width: 75%;
+            padding: 12px 18px;
+            border-radius: 22px;
+            font-size: 15px;
+            line-height: 1.5;
+            word-break: break-word;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.04);
+            opacity: 0;
+            transform: translateY(12px) scale(0.96);
+            animation: bubblePop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+            .bubble:hover {
+                transform: translateY(-2px) scale(1.01);
+                box-shadow: 0 12px 20px rgba(0, 0, 0, 0.08);
+            }
+
+        @keyframes bubblePop {
+            0% {
+                opacity: 0;
+                transform: translateY(16px) scale(0.92);
+            }
+
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .me {
+            align-self: flex-end;
+            background: rgba(0, 122, 255, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: white;
+            border-bottom-right-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .other {
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: #1e293b;
+            border-bottom-left-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+
+        .nick {
+            font-weight: 650;
+            margin-bottom: 6px;
+            font-size: 13px;
+            letter-spacing: -0.01em;
+            opacity: 0.75;
+        }
+
+        .me .nick {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .other .nick {
+            color: #1e3b5c;
+        }
+
+        #input-box {
+            display: flex;
+            padding: 18px 22px;
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255, 255, 255, 0.6);
+            gap: 12px;
+        }
+
+            #input-box input {
+                flex: 1;
+                padding: 16px 20px;
+                background: rgba(255, 255, 255, 0.5);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+                border: 1.5px solid rgba(255, 255, 255, 0.8);
+                border-radius: 48px;
+                font-size: 15px;
+                color: #0b1e2e;
+                outline: none;
+                transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1);
+                box-shadow: inset 0 2px 6px rgba(0,0,0,0.02);
+            }
+
+                #input-box input::placeholder {
+                    color: rgba(50, 70, 100, 0.5);
+                    font-weight: 300;
+                }
+
+                #input-box input:focus {
+                    border-color: #3b9eff;
+                    background: rgba(255, 255, 255, 0.8);
+                    box-shadow: 0 0 0 3px rgba(59, 158, 255, 0.15), inset 0 1px 4px rgba(0,0,0,0.02);
+                    transform: scale(1.01);
+                }
+
+            #input-box button {
+                padding: 0 30px;
+                background: rgba(59, 130, 246, 0.8);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                border-radius: 48px;
+                color: white;
+                font-weight: 600;
+                font-size: 15px;
+                cursor: pointer;
+                box-shadow: 0 8px 18px rgba(0, 50, 100, 0.1);
+                transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+                letter-spacing: 0.3px;
+            }
+
+                #input-box button:hover {
+                    background: rgba(37, 99, 235, 0.9);
+                    transform: translateY(-2px) scale(1.02);
+                    box-shadow: 0 14px 24px rgba(0, 80, 160, 0.15);
+                    border-color: rgba(255, 255, 255, 0.8);
+                }
+
+                #input-box button:active {
+                    transform: translateY(2px) scale(0.98);
+                    box-shadow: 0 5px 10px rgba(0,0,0,0.05);
+                }
+
+        #nick-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(220, 230, 245, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            animation: fadeIn 0.25s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                backdrop-filter: blur(0);
+            }
+
+            to {
+                opacity: 1;
+                backdrop-filter: blur(12px);
+            }
+        }
+
+        #nick-box {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 36px 44px;
+            border-radius: 48px;
+            box-shadow: 0 30px 50px rgba(0, 0, 0, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+            text-align: center;
+            transform: scale(0.95);
+            animation: scaleUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        @keyframes scaleUp {
+            0% {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        #nick-box input {
+            padding: 16px 24px;
+            width: 280px;
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.9);
+            border-radius: 60px;
+            font-size: 18px;
+            color: #0f2b40;
+            outline: none;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+
+            #nick-box input:focus {
+                border-color: #3b9eff;
+                background: rgba(255, 255, 255, 0.9);
+                box-shadow: 0 0 0 3px rgba(59, 158, 255, 0.2);
+            }
+
+            #nick-box input::placeholder {
+                color: rgba(30, 60, 100, 0.4);
+            }
+
+        #nick-box button {
+            margin-top: 24px;
+            padding: 14px 38px;
+            background: rgba(59, 130, 246, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 60px;
+            color: white;
+            font-weight: 600;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0, 20, 60, 0.1);
+            transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1);
+        }
+
+            #nick-box button:hover {
+                background: rgba(37, 99, 235, 0.9);
+                transform: translateY(-3px) scale(1.02);
+                box-shadow: 0 20px 30px rgba(0, 80, 160, 0.2);
+            }
+
+        #app[style*="display: none"] {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="nick-modal">
+        <div id="nick-box">
+            <input type="text" id="nick-input" placeholder="你的昵称" maxlength="20" autofocus>
+            <br>
+            <button id="nick-ok">进入聊天室</button>
+        </div>
+    </div>
+
+    <div id="app" style="display:none;">
+        <div id="messages"></div>
+        <div id="input-box">
+            <input type="text" id="msgInput" placeholder="说点什么..." autofocus>
+            <button id="sendBtn">发送</button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const KEY = CryptoJS.enc.Utf8.parse('1234567890123456');
+
+            function encrypt(plain) {
+                const iv = CryptoJS.lib.WordArray.random(16);
+                const encrypted = CryptoJS.AES.encrypt(plain, KEY, {
+                    iv: iv,
+                    mode: CryptoJS.mode.CBC,
+                    padding: CryptoJS.pad.Pkcs7
+                });
+                return iv.toString(CryptoJS.enc.Base64) + ':' + encrypted.toString();
+            }
+
+            function decrypt(cipherText) {
+                const parts = cipherText.split(':');
+                if (parts.length !== 2) throw new Error('Invalid cipher format');
+                const iv = CryptoJS.enc.Base64.parse(parts[0]);
+                const encrypted = parts[1];
+                const decrypted = CryptoJS.AES.decrypt(encrypted, KEY, {
+                    iv: iv,
+                    mode: CryptoJS.mode.CBC,
+                    padding: CryptoJS.pad.Pkcs7
+                });
+                const plain = decrypted.toString(CryptoJS.enc.Utf8);
+                if (!plain) throw new Error('Decryption resulted in empty string');
+                return plain;
+            }
+
+            let myNick = '';
+            const nickModal = document.getElementById('nick-modal');
+            const appDiv = document.getElementById('app');
+            const nickInput = document.getElementById('nick-input');
+            const nickOk = document.getElementById('nick-ok');
+
+            function addSystemMessage(text) {
+                const messagesDiv = document.getElementById('messages');
+                const sysDiv = document.createElement('div');
+                sysDiv.style.cssText = 'align-self:center; font-size:13px; color:#4a627a; margin:6px 0; backdrop-filter:blur(4px); padding:4px 16px; border-radius:40px; background:rgba(255,255,255,0.3);';
+                sysDiv.textContent = text;
+                messagesDiv.appendChild(sysDiv);
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+
+            nickOk.addEventListener('click', () => {
+                const rawNick = nickInput.value.trim();
+                myNick = rawNick === '' ? '匿名' : rawNick;
+                nickModal.style.display = 'none';
+                appDiv.style.display = 'flex';
+                initChat();
+            });
+
+            nickInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') nickOk.click();
+            });
+
+            function initChat() {
+                // 修复：使用固定本地地址
+                const ws = new WebSocket('ws://192.168.31.235:8080');
+                const messagesDiv = document.getElementById('messages');
+                const msgInput = document.getElementById('msgInput');
+                const sendBtn = document.getElementById('sendBtn');
+
+                function addMessage(nick, msg, isSelf) {
+                    const bubble = document.createElement('div');
+                    bubble.className = 'bubble ' + (isSelf ? 'me' : 'other');
+                    const displayNick = isSelf ? '我' : nick;
+                    const html = `<div class="nick">${displayNick}</div><div>${msg}</div>`;
+                    bubble.innerHTML = html;
+                    messagesDiv.appendChild(bubble);
+                    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                }
+
+                ws.onopen = () => {
+                    console.log('[WebSocket] Connected');
+                    addSystemMessage('🟢 已连接到服务器');
+                };
+
+                ws.onmessage = (e) => {
+                    console.log('[WebSocket] Received cipher:', e.data);
+                    try {
+                        const jsonStr = decrypt(e.data);
+                        console.log('[WebSocket] Decrypted JSON:', jsonStr);
+                        const data = JSON.parse(jsonStr);
+                        addMessage(data.nick, data.msg, false);
+                    } catch (err) {
+                        console.error('[WebSocket] Decrypt/Parse error:', err);
+                        addSystemMessage('⚠️ 收到无法解密的消息');
+                    }
+                };
+
+                ws.onclose = () => {
+                    console.log('[WebSocket] Closed');
+                    addSystemMessage('🔴 连接已断开');
+                };
+
+                ws.onerror = (err) => {
+                    console.error('[WebSocket] Error:', err);
+                    addSystemMessage('❌ 连接错误');
+                };
+
+                function send() {
+                    const rawMsg = msgInput.value.trim();
+                    if (!rawMsg) return;
+                    const payload = JSON.stringify({ nick: myNick, msg: rawMsg });
+                    const cipher = encrypt(payload);
+                    ws.send(cipher);
+                    addMessage(myNick, rawMsg, true);
+                    msgInput.value = '';
+                }
+
+                sendBtn.addEventListener('click', send);
+                msgInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') send();
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
